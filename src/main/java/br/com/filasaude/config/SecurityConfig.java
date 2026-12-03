@@ -29,9 +29,12 @@ public class SecurityConfig {
                         .requestMatchers("/painel/**").authenticated()
                         // O formulário de cadastro é da recepção (precisa vir antes de "/pacientes/*", que também o casaria)
                         .requestMatchers("/pacientes/novo").hasAnyRole("RECEPCAO", "ADMIN")
-                        // Histórico de pacientes e resumo clínico/receita: acessível também pelo profissional de saúde
-                        .requestMatchers(HttpMethod.GET, "/pacientes/*", "/atendimentos/*/resumo")
+                        // Ficha cadastral e histórico de passagens do paciente: recepção, profissional e admin
+                        .requestMatchers(HttpMethod.GET, "/pacientes/*")
                         .hasAnyRole("RECEPCAO", "PROFISSIONAL_DE_SAUDE", "ADMIN")
+                        // Prontuário clínico e receita médica (/resumo): restrito ao profissional de saúde e admin (LGPD / sigilo médico)
+                        .requestMatchers(HttpMethod.GET, "/atendimentos/*/resumo")
+                        .hasAnyRole("PROFISSIONAL_DE_SAUDE", "ADMIN")
                         // Recepção: gestão de pacientes e emissão/cancelamento de senhas
                         .requestMatchers("/pacientes/**", "/atendimentos/novo").hasAnyRole("RECEPCAO", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/atendimentos", "/atendimentos/*/cancelar")

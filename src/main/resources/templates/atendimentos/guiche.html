@@ -120,8 +120,9 @@
                         </div>
                     </div>
 
-                    <!-- Ações quando o paciente foi CHAMADO -->
-                    <div class="acoes" th:if="${a.status.name() == 'CHAMADO'}">
+                    <!-- Ações quando o paciente foi CHAMADO (restritas ao profissional responsável ou ADMIN) -->
+                    <div class="acoes"
+                         th:if="${a.status.name() == 'CHAMADO' and (isAdmin or (a.atendente != null and a.atendente.id == usuarioLogadoId))}">
                         <form method="post" th:action="@{/atendimentos/{id}/iniciar(id=${a.id})}">
                             <input type="hidden" name="filaId" th:value="${filaId}">
                             <button class="btn btn-primario">Iniciar atendimento</button>
@@ -139,12 +140,18 @@
                             <button class="btn btn-secundario btn-perigo">Não compareceu</button>
                         </form>
                     </div>
+                    <p class="apoio body-sm m-0"
+                       th:if="${(a.status.name() == 'CHAMADO' or a.status.name() == 'EM_ATENDIMENTO') and !isAdmin and (a.atendente == null or a.atendente.id != usuarioLogadoId)}"
+                       th:text="|Atendimento sob responsabilidade de ${a.atendente != null ? a.atendente.nome : 'outro profissional'}.|">
+                        Atendimento sob responsabilidade de outro profissional.
+                    </p>
 
                     <!-- Formulário Clínico e Comunicação com a Recepção quando EM_ATENDIMENTO -->
-                    <form th:if="${a.status.name() == 'EM_ATENDIMENTO'}" method="post"
+                    <form th:if="${a.status.name() == 'EM_ATENDIMENTO' and (isAdmin or (a.atendente != null and a.atendente.id == usuarioLogadoId))}"
+                          method="post"
                           th:action="@{/atendimentos/{id}/finalizar(id=${a.id})}"
                           th:data-confirmar="|Finalizar o atendimento de ${a.paciente.nome}?|"
-                          data-consequencia="O registro clínico, a receita e as orientações ficarão disponíveis imediatamente para a recepção."
+                          data-consequencia="O resumo clínico e a receita ficam restritos ao prontuário; apenas a orientação/encaminhamento será visível para a recepção."
                           data-acao="Sim, finalizar e enviar">
                         <input type="hidden" name="filaId" th:value="${filaId}">
 

@@ -4,3 +4,7 @@ target/
 .vscode/
 *.iml
 docs/
+.env
+.env.*
+docker-compose.yml
+Caddyfile

@@ -8,7 +8,7 @@
         <header class="cabecalho-pagina">
             <div>
                 <h1>Atendimentos do dia</h1>
-                <p>Acompanhe todas as senhas de hoje, a evolução clínica, receitas emitidas e orientações médicas para a recepção.</p>
+                <p>Acompanhe todas as senhas de hoje e as orientações encaminhadas para a recepção.</p>
             </div>
             <div class="acoes">
                 <a sec:authorize="hasAnyRole('RECEPCAO', 'ADMIN')" class="btn btn-primario" th:href="@{/atendimentos/novo}">
@@ -93,14 +93,18 @@
                              th:if="${a.encaminhamento != null or a.prescricao != null}">
                             <span th:if="${a.encaminhamento}" class="etiqueta-encaminhamento"
                                   th:text="${a.encaminhamento}">Agendar retorno</span>
-                            <span th:if="${a.prescricao}" class="etiqueta-receita">Receita médica</span>
+                            <span sec:authorize="hasAnyRole('PROFISSIONAL_DE_SAUDE', 'ADMIN')"
+                                  th:if="${a.prescricao}" class="etiqueta-receita">Receita médica</span>
                         </div>
-                        <span class="apoio body-sm"
+                        <span sec:authorize="hasAnyRole('PROFISSIONAL_DE_SAUDE', 'ADMIN')" class="apoio body-sm"
                               th:text="${a.observacao} ?: (${a.encaminhamento == null and a.prescricao == null} ? '—' : '')">—</span>
+                        <span sec:authorize="!hasAnyRole('PROFISSIONAL_DE_SAUDE', 'ADMIN')" class="apoio body-sm"
+                              th:if="${a.encaminhamento == null}">—</span>
                     </td>
                     <td class="acoes-celula">
                         <div class="acoes">
-                            <a th:if="${a.possuiRegistroClinico() or a.status.name() == 'FINALIZADO'}"
+                            <a sec:authorize="hasAnyRole('PROFISSIONAL_DE_SAUDE', 'ADMIN')"
+                               th:if="${a.possuiRegistroClinico() or a.status.name() == 'FINALIZADO'}"
                                class="btn btn-secundario btn-compacto"
                                th:href="@{/atendimentos/{id}/resumo(id=${a.id})}">
                                 Ver receita / Registro

@@ -38,7 +38,7 @@
         </section>
 
         <section aria-labelledby="titulo-historico">
-            <h2 id="titulo-historico" class="titulo-secao">Histórico de atendimentos e prescrições</h2>
+            <h2 id="titulo-historico" class="titulo-secao">Histórico de atendimentos</h2>
             <p th:if="${#lists.isEmpty(atendimentos)}" class="estado-vazio">Nenhum atendimento registrado.</p>
             <div class="tabela-caixa" th:unless="${#lists.isEmpty(atendimentos)}">
                 <table class="tabela">
@@ -49,7 +49,7 @@
                         <th>Fila</th>
                         <th>Profissional</th>
                         <th>Status</th>
-                        <th>Desfecho / Registro Clínico</th>
+                        <th>Orientação / Desfecho</th>
                         <th><span class="visualmente-oculto">Ações</span></th>
                     </tr>
                     </thead>
@@ -63,12 +63,17 @@
                         <td>
                             <div class="acoes" style="margin-bottom: 4px;" th:if="${a.encaminhamento != null or a.prescricao != null}">
                                 <span th:if="${a.encaminhamento}" class="etiqueta-encaminhamento" th:text="${a.encaminhamento}">Alta liberada</span>
-                                <span th:if="${a.prescricao}" class="etiqueta-receita">Receita emitida</span>
+                                <span sec:authorize="hasAnyRole('PROFISSIONAL_DE_SAUDE', 'ADMIN')"
+                                      th:if="${a.prescricao}" class="etiqueta-receita">Receita emitida</span>
                             </div>
-                            <span class="apoio body-sm" th:text="${a.observacao} ?: (${a.encaminhamento == null and a.prescricao == null} ? '—' : '')">—</span>
+                            <span sec:authorize="hasAnyRole('PROFISSIONAL_DE_SAUDE', 'ADMIN')" class="apoio body-sm"
+                                  th:text="${a.observacao} ?: (${a.encaminhamento == null and a.prescricao == null} ? '—' : '')">—</span>
+                            <span sec:authorize="!hasAnyRole('PROFISSIONAL_DE_SAUDE', 'ADMIN')" class="apoio body-sm"
+                                  th:if="${a.encaminhamento == null}">—</span>
                         </td>
                         <td class="acoes-celula">
-                            <a th:if="${a.possuiRegistroClinico() or a.status.name() == 'FINALIZADO'}"
+                            <a sec:authorize="hasAnyRole('PROFISSIONAL_DE_SAUDE', 'ADMIN')"
+                               th:if="${a.possuiRegistroClinico() or a.status.name() == 'FINALIZADO'}"
                                class="btn btn-secundario btn-compacto"
                                th:href="@{/atendimentos/{id}/resumo(id=${a.id})}">
                                 Ver receita / Registro

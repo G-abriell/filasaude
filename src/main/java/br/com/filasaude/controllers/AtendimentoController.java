@@ -83,7 +83,10 @@ public class AtendimentoController {
 
     /** Painel do profissional de saúde: fila unificada ou filtrada e atendimentos em andamento. */
     @GetMapping("/guiche")
-    public String guiche(@RequestParam(required = false) Long filaId, HttpSession session, Model model) {
+    public String guiche(@RequestParam(required = false) Long filaId,
+                         HttpSession session,
+                         @AuthenticationPrincipal UsuarioAutenticado usuario,
+                         Model model) {
         List<Atendimento> todosAguardando = atendimentoService.listarAguardando(null);
         Map<Long, Long> contagemPorFila = todosAguardando.stream()
                 .collect(Collectors.groupingBy(a -> a.getFila().getId(), Collectors.counting()));
@@ -92,6 +95,9 @@ public class AtendimentoController {
                 ? todosAguardando
                 : atendimentoService.listarAguardando(filaId);
 
+        boolean isAdmin = usuario != null && usuario.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+
         model.addAttribute("filas", filaService.listarAtivas());
         model.addAttribute("emAndamento", atendimentoService.listarEmAndamento());
         model.addAttribute("filaId", filaId);
@@ -99,6 +105,8 @@ public class AtendimentoController {
         model.addAttribute("totalAguardando", todosAguardando.size());
         model.addAttribute("contagemPorFila", contagemPorFila);
         model.addAttribute("guicheAtual", session.getAttribute(SESSION_GUICHE_KEY));
+        model.addAttribute("usuarioLogadoId", usuario != null ? usuario.getId() : null);
+        model.addAttribute("isAdmin", isAdmin);
         return "atendimentos/guiche";
     }
 
@@ -163,9 +171,11 @@ public class AtendimentoController {
     }
 
     @PostMapping("/{id}/iniciar")
-    public String iniciar(@PathVariable Long id, @RequestParam(required = false) Long filaId,
+    public String iniciar(@PathVariable Long id,
+                          @RequestParam(required = false) Long filaId,
+                          @AuthenticationPrincipal UsuarioAutenticado usuario,
                           RedirectAttributes attrs) {
-        atendimentoService.iniciar(id);
+        atendimentoService.iniciar(id, usuario.getId());
         attrs.addFlashAttribute("sucesso", "Atendimento iniciado.");
         return redirectGuiche(filaId);
     }
@@ -176,10 +186,11 @@ public class AtendimentoController {
                             @RequestParam(required = false) String prescricao,
                             @RequestParam(required = false) String encaminhamento,
                             @RequestParam(required = false) Long filaId,
+                            @AuthenticationPrincipal UsuarioAutenticado usuario,
                             RedirectAttributes attrs) {
-        atendimentoService.finalizar(id, observacao, prescricao, encaminhamento);
+        atendimentoService.finalizar(id, usuario.getId(), observacao, prescricao, encaminhamento);
         attrs.addFlashAttribute("sucesso",
-                "Atendimento finalizado e informações enviadas para a recepção.");
+                "Atendimento finalizado. Encaminhamento disponibilizado para a recepção.");
         return redirectGuiche(filaId);
     }
 

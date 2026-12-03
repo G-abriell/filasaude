@@ -1,0 +1,61 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: filasaude-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-filasaude_db}
+      POSTGRES_USER: ${POSTGRES_USER:-filasaude}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no arquivo .env}
+      TZ: America/Sao_Paulo
+      PGTZ: America/Sao_Paulo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-filasaude} -d ${POSTGRES_DB:-filasaude_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    container_name: filasaude-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-filasaude_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-filasaude}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no arquivo .env}
+      FILASAUDE_ADMIN_NOME: ${FILASAUDE_ADMIN_NOME:-Administrador}
+      FILASAUDE_ADMIN_EMAIL: ${FILASAUDE_ADMIN_EMAIL:-admin@filasaude.com}
+      FILASAUDE_ADMIN_SENHA: ${FILASAUDE_ADMIN_SENHA:?Defina FILASAUDE_ADMIN_SENHA no arquivo .env}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      TZ: America/Sao_Paulo
+      JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx768m}
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: filasaude-proxy
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

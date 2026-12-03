@@ -260,9 +260,9 @@ public class AtendimentoService {
      */
     @Transactional
     public Atendimento rechamar(Long id, Long atendenteId, String guiche) {
-        Usuario atendente = validarAtendente(atendenteId);
         Atendimento atendimento = buscarDetalhadoPorId(id);
-        atendimento.rechamar(atendente, guiche);
+        Usuario executor = exigirResponsavelOuAdmin(atendimento, atendenteId);
+        atendimento.rechamar(atendimento.getAtendente() != null ? atendimento.getAtendente() : executor, guiche);
         return atendimento;
     }
 
@@ -274,14 +274,37 @@ public class AtendimentoService {
         return atendente;
     }
 
-    @Transactional
-    public void iniciar(Long id) {
-        buscarPorId(id).iniciar();
+    /**
+     * Garante que apenas o profissional responsável pelo atendimento (ou um administrador)
+     * possa conduzir, rechamar ou finalizar o atendimento (proteção contra IDOR entre consultórios).
+     */
+    private Usuario exigirResponsavelOuAdmin(Atendimento atendimento, Long usuarioId) {
+        Usuario executor = validarAtendente(usuarioId);
+        boolean ehAdmin = executor.getPerfil() != null
+                && "ADMIN".equalsIgnoreCase(executor.getPerfil().getNome());
+        if (!ehAdmin && (atendimento.getAtendente() == null
+                || !usuarioId.equals(atendimento.getAtendente().getId()))) {
+            String responsavel = atendimento.getAtendente() != null
+                    ? atendimento.getAtendente().getNome()
+                    : "outro profissional";
+            throw new RegraNegocioException(
+                    "Apenas o profissional responsável pelo atendimento (" + responsavel + ") pode realizar esta ação.");
+        }
+        return executor;
     }
 
     @Transactional
-    public void finalizar(Long id, String observacao, String prescricao, String encaminhamento) {
-        buscarPorId(id).finalizar(observacao, prescricao, encaminhamento);
+    public void iniciar(Long id, Long usuarioId) {
+        Atendimento atendimento = buscarDetalhadoPorId(id);
+        exigirResponsavelOuAdmin(atendimento, usuarioId);
+        atendimento.iniciar();
+    }
+
+    @Transactional
+    public void finalizar(Long id, Long usuarioId, String observacao, String prescricao, String encaminhamento) {
+        Atendimento atendimento = buscarDetalhadoPorId(id);
+        exigirResponsavelOuAdmin(atendimento, usuarioId);
+        atendimento.finalizar(observacao, prescricao, encaminhamento);
     }
 
     @Transactional

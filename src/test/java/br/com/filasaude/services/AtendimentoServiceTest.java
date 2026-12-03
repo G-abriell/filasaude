@@ -48,8 +48,10 @@ class AtendimentoServiceTest {
 
     private Usuario atendenteAtivo() {
         Usuario atendente = new Usuario();
+        atendente.setId(9L);
         atendente.setNome("Dra. Ana");
         atendente.setAtivo(true);
+        atendente.setPerfil(new Perfil(3L, "PROFISSIONAL_DE_SAUDE", ""));
         when(usuarios.buscarPorId(9L)).thenReturn(atendente);
         return atendente;
     }
@@ -159,6 +161,7 @@ class AtendimentoServiceTest {
 
     private Usuario usuarioComPerfil(Long id, String nome, String perfil, boolean ativo) {
         Usuario usuario = new Usuario();
+        usuario.setId(id);
         usuario.setNome(nome);
         usuario.setAtivo(ativo);
         usuario.setPerfil(new Perfil(1L, perfil, ""));
@@ -202,5 +205,51 @@ class AtendimentoServiceTest {
 
         assertThrows(RecursoNaoEncontradoException.class, () -> service.chamarPorId(404L, 9L, null));
         verify(filas, never()).findByIdComLock(any());
+    }
+
+    @Test
+    void apenasProfissionalResponsavelPodeRechamarIniciarOuFinalizarAtendimento() {
+        Usuario drPaulo = usuarioComPerfil(7L, "Dr. Paulo", "PROFISSIONAL_DE_SAUDE", true);
+        usuarioComPerfil(8L, "Dra. Carla", "PROFISSIONAL_DE_SAUDE", true);
+
+        Atendimento atendimento = atendimento("Paciente", Prioridade.NORMAL, 1, 0);
+        atendimento.chamar(drPaulo, "Consultório 1");
+        when(atendimentos.findByIdDetalhado(10L)).thenReturn(Optional.of(atendimento));
+
+        // Outro profissional não pode rechamar nem iniciar (proteção contra IDOR)
+        assertThrows(RegraNegocioException.class, () -> service.rechamar(10L, 8L, "Consultório 2"));
+        assertThrows(RegraNegocioException.class, () -> service.iniciar(10L, 8L));
+        assertEquals(StatusAtendimento.CHAMADO, atendimento.getStatus());
+
+        // O próprio profissional responsável inicia normalmente
+        service.iniciar(10L, 7L);
+        assertEquals(StatusAtendimento.EM_ATENDIMENTO, atendimento.getStatus());
+
+        // Outro profissional não pode finalizar nem registrar receita em nome do responsável
+        assertThrows(RegraNegocioException.class,
+                () -> service.finalizar(10L, 8L, "Evolução indevida", "Receita indevida", "Alta"));
+        assertEquals(StatusAtendimento.EM_ATENDIMENTO, atendimento.getStatus());
+
+        // O próprio profissional responsável finaliza com sucesso
+        service.finalizar(10L, 7L, "Quadro estável", "Dipirona 500mg", "Agendar retorno");
+        assertEquals(StatusAtendimento.FINALIZADO, atendimento.getStatus());
+        assertSame(drPaulo, atendimento.getAtendente());
+    }
+
+    @Test
+    void administradorPodeConduzirAtendimentoDeQualquerProfissionalEmContingencia() {
+        Usuario drPaulo = usuarioComPerfil(7L, "Dr. Paulo", "PROFISSIONAL_DE_SAUDE", true);
+        usuarioComPerfil(1L, "Administrador", "ADMIN", true);
+
+        Atendimento atendimento = atendimento("Paciente", Prioridade.NORMAL, 1, 0);
+        atendimento.chamar(drPaulo, "Consultório 1");
+        when(atendimentos.findByIdDetalhado(11L)).thenReturn(Optional.of(atendimento));
+
+        service.iniciar(11L, 1L);
+        assertEquals(StatusAtendimento.EM_ATENDIMENTO, atendimento.getStatus());
+
+        service.finalizar(11L, 1L, "Encerrado pela coordenação", null, "Alta liberada");
+        assertEquals(StatusAtendimento.FINALIZADO, atendimento.getStatus());
+        assertSame(drPaulo, atendimento.getAtendente());
     }
 }
