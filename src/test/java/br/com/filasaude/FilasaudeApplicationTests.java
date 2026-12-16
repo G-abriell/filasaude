@@ -2,13 +2,15 @@ package br.com.filasaude;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 
 /**
- * Teste de integração: sobe a aplicação completa e, por isso, precisa do PostgreSQL configurado em
- * application.properties em execução. Os testes de regras de negócio ficam em classes unitárias
- * (sem Spring e sem banco) nos pacotes entities e services.
+ * Teste de integração: sobe a aplicação completa usando o perfil "test" (banco H2 em memória,
+ * configurado em src/test/resources/application-test.properties). Assim o build não depende do
+ * PostgreSQL e nunca altera dados reais.
  */
 @SpringBootTest
+@ActiveProfiles("test")
 class FilasaudeApplicationTests {
 
     @Test
